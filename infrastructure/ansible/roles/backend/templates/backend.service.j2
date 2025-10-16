@@ -1,0 +1,14 @@
+[Unit]
+Description=Backend service (Sausage)
+After=network.target
+
+[Service]
+User={{ backend_user }}
+WorkingDirectory={{ backend_workdir }}
+ExecStart=/usr/bin/java -jar {{ backend_workdir }}/{{ backend_jar_name }} --server.port={{ backend_port }}
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+

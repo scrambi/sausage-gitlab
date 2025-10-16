@@ -1,0 +1,73 @@
+---
+# NodeJS по инструкции Nodesource
+- name: Add Nodesource APT repo
+  shell: |
+    curl -fsSL https://deb.nodesource.com/setup_{{ nodejs_major }}.x | bash -
+  args: { executable: /bin/bash }
+  become: true
+
+- name: Install nodejs
+  apt:
+    name: nodejs
+    state: present
+    update_cache: true
+  become: true
+
+- name: Ensure www-data exists
+  user:
+    name: "{{ frontend_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+  become: true
+
+- name: Create /var/www-data with 0755 and owner www-data
+  file:
+    path: "{{ frontend_root }}"
+    state: directory
+    owner: "{{ frontend_user }}"
+    group: "{{ frontend_user }}"
+    mode: "0755"
+  become: true
+
+- name: Create frontend dist dir
+  file:
+    path: "{{ frontend_dist_dir }}"
+    state: directory
+    owner: "{{ frontend_user }}"
+    group: "{{ frontend_user }}"
+    mode: "0755"
+  become: true
+
+# Копируем TAR с контроллера и распаковываем на целевой ВМ
+- name: Unarchive frontend dist from controller tar
+  unarchive:
+    src: "{{ local_frontend_tar }}"    # локальный путь на контроллере
+    dest: "{{ frontend_dist_dir }}"
+    owner: "{{ frontend_user }}"
+    group: "{{ frontend_user }}"
+    mode: "0755"
+    # remote_src по умолчанию false → Ansible сам загрузит архив на ВМ и распакует
+  become: true
+
+# Поднимем статический фронтенд через npx serve
+- name: Ensure serve package is installed (global)
+  npm:
+    name: serve
+    global: true
+  become: true
+
+- name: Install systemd unit (frontend)
+  template:
+    src: "frontend.service.j2"
+    dest: "/etc/systemd/system/{{ frontend_service_name }}.service"
+    mode: "0644"
+  notify: [ "daemon-reload", "restart frontend" ]
+  become: true
+
+- name: Enable and start frontend
+  systemd:
+    name: "{{ frontend_service_name }}"
+    enabled: true
+    state: started
+  become: true
+

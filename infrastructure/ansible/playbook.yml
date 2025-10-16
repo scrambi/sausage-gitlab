@@ -1,0 +1,80 @@
+---
+- name: Check artifacts present on controller
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - stat: { path: "{{ local_backend_jar }}" }
+      register: bstat
+    - stat: { path: "{{ local_frontend_tar }}" }
+      register: fstat
+    - fail:
+        msg: "Missing backend jar or frontend tar on controller"
+      when: not bstat.stat.exists or not fstat.stat.exists
+
+- name: Deploy backend (rolling)
+  hosts: backend
+  serial: 1
+  roles:
+    - backend
+
+- name: Deploy frontend (rolling)
+  hosts: frontend
+  serial: 1
+  roles:
+    - frontend
+
+# ↓↓↓ добавленный play для nginx ↓↓↓
+- name: Expose frontend via Nginx and proxy /api to backends
+  hosts: frontend
+  become: true
+  vars:
+    nginx_root: "{{ frontend_serve_dir | default(frontend_dist_dir ~ '/frontend/dist/frontend') }}"
+    nginx_site_path: /etc/nginx/sites-available/sausage.conf
+  tasks:
+    - apt:
+        name: nginx
+        state: present
+        update_cache: true
+    - copy:
+        dest: "{{ nginx_site_path }}"
+        mode: "0644"
+        content: |
+          upstream backend_pool {
+          {% for h in groups['backend'] %}
+            server {{ hostvars[h].ansible_host }}:8081;
+          {% endfor %}
+          }
+
+          server {
+            listen 80;
+            server_name _;
+            root {{ nginx_root }};
+            index index.html;
+
+            location / {
+              try_files $uri $uri/ /index.html;
+            }
+
+            location /api/ {
+              proxy_pass http://backend_pool;
+              proxy_http_version 1.1;
+              proxy_set_header Host $host;
+              proxy_set_header X-Real-IP $remote_addr;
+              proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+              proxy_set_header X-Forwarded-Proto $scheme;
+            }
+          }
+    - file:
+        src: "{{ nginx_site_path }}"
+        dest: "/etc/nginx/sites-enabled/sausage.conf"
+        state: link
+        force: true
+    - file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+    - systemd:
+        name: nginx
+        enabled: true
+        state: restarted
+

@@ -1,0 +1,14 @@
+[Unit]
+Description=Frontend service (Sausage)
+After=network.target
+
+[Service]
+User={{ frontend_user }}
+WorkingDirectory={{ frontend_serve_dir }}
+ExecStart=/usr/bin/npx serve -s {{ frontend_serve_dir }} -l {{ frontend_port }}
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+

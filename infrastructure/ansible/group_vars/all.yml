@@ -1,0 +1,20 @@
+artifact_source: "file"
+local_backend_jar: "/home/ubuntu/artefact/back/sausage-store-0.0.1-SNAPSHOT.jar"
+local_frontend_tar: "/home/ubuntu/artefact/front/frontend.tar"
+
+# Backend
+backend_user: "backend"
+backend_workdir: "/opt/backend"
+backend_jar_name: "app.jar"
+backend_service_name: "backend"
+backend_port: 8081
+java_package: "openjdk-16-jdk"
+
+# Frontend
+frontend_user: "www-data"
+frontend_root: "/var/www-data"
+frontend_dist_dir: "/var/www-data/app"
+frontend_service_name: "frontend"
+frontend_port: 3000
+nodejs_major: 18           # установка NodeJS через Nodesource
+frontend_serve_dir: "{{ frontend_dist_dir }}/frontend/dist/frontend"
